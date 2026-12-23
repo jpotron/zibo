@@ -11,3 +11,6 @@ Jeu pour apprendre à parler anglais, pour débutants francophones de 8 à 13 an
 - **Mise à jour :** changer `JEU` dans `sw.js` ; `LOURD` seulement si `modele/` ou `lib/` changent.
 
 Éléments tiers : modèle wav2vec2-base-960h (Facebook, Apache 2.0, version ONNX q4 de Xenova), onnxruntime-web 1.31.1 (Microsoft, MIT), voix anglaise « Heart » générée avec Kokoro-82M v1.0 (Apache 2.0), voix française « Siwis » générée avec Piper (fr_FR-siwis-medium, MIT) d’après le corpus SIWIS French Speech Synthesis Database, Université d’Édimbourg (CC BY 4.0, https://datashare.ed.ac.uk/handle/10283/2353).
+
+## Application Android
+`android/fabriquer.sh` (Git Bash) crée `Zibo.apk`, signé, avec tout le jeu dedans : aucun accès à internet, seul le micro est demandé. Android 8 ou plus. Augmenter `V` dans le script à chaque nouvelle version. La clé de signature est dans `E:\JM\Outils\Android\cle` : sans elle, impossible de mettre à jour l’application sans la désinstaller. L’analyse de la voix y utilise un seul cœur, donc elle est plus lente que sur le site.
