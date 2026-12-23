@@ -91,7 +91,7 @@ function creer() {
 async function histoire() {
   const v = ecran(`<div class="centre"><div class="hote">${zibo(j.couleur)}</div><h2>Bonjour ${esc(j.nom)} !</h2><p class="conseil">Voici Zibo. Sa fusée est en panne et il ne comprend que l’anglais.<br>Parle-lui pour remplir le réservoir et visiter les planètes !</p><button class="b" id="ok">Autoriser le micro et jouer</button><p style="font-size:15px;color:var(--doux)">Ta voix reste sur cet appareil : elle n’est ni envoyée ni gardée.</p></div>`);
   $('#ok').onclick = async () => { taire(); await E.ouvrirMicro(); mission(0); };
-  await parler($('.hote'), [['Hello! I am Zibo!', 'en', .85], [`Bonjour ${j.nom} ! Voici Zibo. Sa fusée est en panne et il ne comprend que l’anglais. Parle-lui pour remplir le réservoir !`, 'fr']]);
+  await parler($('.hote'), [['Hello! I am Zibo!', 'en', .85], ['Bonjour ! Voici Zibo. Sa fusée est en panne et il ne comprend que l’anglais. Parle-lui pour remplir le réservoir !', 'fr']]);
 }
 
 /* ---------- carte ---------- */
@@ -151,7 +151,7 @@ const EPREUVES = {
           const du1er = essais === 0; N.noter(j, 'ecoute', du1er); N.memoriser(j, item.id, du1er);
           $('.retour', s).innerHTML = `<h2>${du1er ? tirer(BRAVO) : 'C’est ça !'}</h2><p><span lang="en">${esc(item.en)}</span> = ${esc(item.fr)}</p>`;
           await pause(1700); if (vivant(v)) ok(du1er);
-        } else { essais++; el.classList.add('faux'); son('non'); animer($('.hote', s), 'non', 900); raconter([[x.en, 'en', r.vitesse], ['Non, ça c’est ' + x.fr + '. Écoute encore.', 'fr'], [item.en, 'en', .7]]); $('.retour', s).innerHTML = `<p>Ça, c’est <b lang="en">${esc(x.en)}</b>. Écoute encore !</p>`; }
+        } else { essais++; el.classList.add('faux'); son('non'); animer($('.hote', s), 'non', 900); raconter([[x.en, 'en', r.vitesse], ['Non, ça, c’est :', 'fr'], [x.fr, 'fr'], ['Écoute encore.', 'fr'], [item.en, 'en', .7]]); $('.retour', s).innerHTML = `<p>Ça, c’est <b lang="en">${esc(x.en)}</b>. Écoute encore !</p>`; }
       };
       b.forEach((el, i) => { el.onclick = () => jouer(i); touches[i + 1] = () => jouer(i); });
     });
@@ -264,7 +264,7 @@ async function arrivee(M) {
   const neuve = f.ouverte && PLANETES[M.p + 1];
   ecran(`<div class="centre"><div class="hote">${zibo(j.couleur, j.chapeau)}</div><div class="etoiles" style="font-size:64px">${etoiles(f.et)}</div><h2>Mission réussie !</h2><div class="rang"><span class="puce">💎 +${5 + f.et * 5}</span><span class="puce">Niveau ${N.niveau(j)}</span>${j.serie > 1 ? `<span class="puce">🔥 ${j.serie} jours de suite</span>` : ''}</div>${neuve ? `<p class="conseil">${neuve.icone} Nouvelle planète : ${neuve.nom} !</p>` : ''}<div class="rang"><button class="b" id="enc">${neuve ? 'Y aller !' : 'Encore une mission'}</button><button class="b s" id="car">Carte</button></div></div>`);
   animer($('.hote'), 'dance', 4000); son('ouvre'); $('#enc').onclick = () => mission(neuve ? M.p + 1 : M.p); $('#car').onclick = () => carte();
-  raconter([['Well done!', 'en', .9], [neuve ? `Bravo ${j.nom} ! Tu as découvert la ${neuve.nom} !` : `Bravo ${j.nom} !`, 'fr']]);
+  raconter([['Well done!', 'en', .9], ...(neuve ? [['Bravo ! Tu as découvert une nouvelle planète :', 'fr'], [neuve.nom, 'fr']] : [['Bravo !', 'fr']])]);
 }
 
 /* ---------- salle de jeu : Zibo obéit à la voix ---------- */
