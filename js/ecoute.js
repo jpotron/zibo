@@ -19,9 +19,10 @@ export const analyser = audio => new Promise((ok, ko) => {
 export async function ouvrirMicro() {
   if (!navigator.mediaDevices?.getUserMedia) { etat.micro = 'non'; return false; }
   try {
+    if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; // iPhone : garder le haut-parleur pendant l'usage du micro
     if (!flux || flux.getTracks().some(t => t.readyState === 'ended'))
       flux = await navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true, autoGainControl:true } });
-    ctx ||= new AudioContext(); await ctx.resume(); etat.micro = 'oui'; return true;
+    ctx ||= new AudioContext(); await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 1200))]); etat.micro = 'oui'; return true;
   } catch { etat.micro = 'non'; return false; }
 }
 export function fermerMicro() { flux?.getTracks().forEach(t => t.stop()); flux = null; }
