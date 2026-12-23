@@ -1,4 +1,5 @@
-// Voix de synthèse : Zibo parle anglais, le vaisseau parle français.
+// Zibo parle anglais avec une voix enregistrée (Heart, de Kokoro), identique sur tous les appareils.
+// Le vaisseau parle français avec la voix de l'appareil, qui sert aussi de secours pour l'anglais.
 const PREF = { en:[/Ava Online/, /Jenny/, /Aria/, /Emma Online/, /Google US English/, /Samantha/, /en-us-x/i, /Zira/], fr:[/Denise/, /Eloise/, /Vivienne/, /Google fran/, /Am[ée]lie/, /Audrey/, /Julie/, /Hortense/] };
 const choisies = {};
 function choisir() {
@@ -9,12 +10,32 @@ function choisir() {
   }
 }
 if ('speechSynthesis' in window) { choisir(); speechSynthesis.addEventListener?.('voiceschanged', choisir); }
-export const voixDispo = l => !!choisies[l];
+const VITESSE = 0.82; // vitesse à laquelle les sons ont été enregistrés
+let sons = null, fin = null; const lecteur = new Audio(); lecteur.preload = 'auto';
+export const voixPrete = (async () => {
+  try {
+    const [i, p] = await Promise.all(['json', 'pack'].map(x => fetch(new URL('../voix/heart-1.' + x, import.meta.url)).then(r => { if (!r.ok) throw r.status; return x === 'json' ? r.json() : r.arrayBuffer(); })));
+    sons = new Map(i.map(([t, d, n]) => [t, new Blob([new Uint8Array(p, d, n)], { type:'audio/mp4' })]));
+  } catch (e) { console.warn('voix enregistrée indisponible', e); }
+})();
+// Safari n'autorise le son qu'après un premier geste, sur ce lecteur précis
+const debloquer = () => { if (!sons) return; for (const t of ['click', 'keydown']) removeEventListener(t, debloquer, true); if (!lecteur.src) { lecteur.muted = true; lecteur.src = URL.createObjectURL(sons.values().next().value); lecteur.play().catch(() => {}).finally(() => { lecteur.muted = false; }); } };
+for (const t of ['click', 'keydown']) addEventListener(t, debloquer, true);
+function jouer(texte, vitesse) { // vrai si le son est allé au bout ou a été coupé, faux s'il n'a pas pu être lu
+  return new Promise(ok => {
+    const u = URL.createObjectURL(sons.get(texte)), clore = r => { if (fin !== clore) return; fin = null; clearTimeout(g); lecteur.onended = lecteur.onerror = null; lecteur.pause(); URL.revokeObjectURL(u); ok(r); };
+    const g = setTimeout(() => clore(true), 9000); fin?.(true); fin = clore;
+    lecteur.muted = false; lecteur.src = u; lecteur.playbackRate = lecteur.defaultPlaybackRate = Math.min(1.25, Math.max(0.7, vitesse / VITESSE));
+    lecteur.onended = () => clore(true); lecteur.onerror = () => clore(false); lecteur.play().catch(() => clore(false));
+  });
+}
+export const voixDispo = l => !!choisies[l] || (l === 'en' && !!sons);
 export const nomVoix = l => choisies[l]?.name;
 let jeton = 0;
-export function taire() { jeton++; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
-export function dire(texte, l = 'en', vitesse = 1) {
-  if (!('speechSynthesis' in window)) return Promise.resolve();
+export function taire() { jeton++; fin?.(true); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+export async function dire(texte, l = 'en', vitesse = 1) {
+  if (l === 'en' && sons?.has(texte) && await jouer(texte, vitesse)) return;
+  if (!('speechSynthesis' in window)) return;
   if (!choisies[l]) choisir();
   if (l === 'en' && !choisies.en) return new Promise(r => setTimeout(r, 700)); // jamais d'anglais lu par une voix française
   return new Promise(ok => {
