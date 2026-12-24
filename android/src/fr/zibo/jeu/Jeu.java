@@ -3,19 +3,20 @@ package fr.zibo.jeu;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
-import android.os.Bundle;
+import android.os.*;
 import android.speech.tts.TextToSpeech;
 import android.webkit.*;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.*;
 
-/** Affiche le jeu, entièrement contenu dans l'application. Aucun accès à internet. */
+/** Affiche le jeu contenu dans l'application, mis à jour à l'ouverture depuis GitHub quand il y a du réseau (MiseAJour). */
 public class Jeu extends Activity {
   static final String HOTE = "appassets.androidplatform.net";
   static final Map<String, String> TYPES = new HashMap<>();
   static { String[] t = { "html", "text/html", "js", "text/javascript", "mjs", "text/javascript", "css", "text/css", "json", "application/json", "webmanifest", "application/manifest+json", "png", "image/png", "wasm", "application/wasm" }; for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]); }
   WebView vue; PermissionRequest demande; TextToSpeech voix; volatile boolean voixPrete;
+  final Handler horloge = new Handler(Looper.getMainLooper()); MiseAJour maj; boolean lance; long quitte;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -41,8 +42,20 @@ public class Jeu extends Activity {
       }
       @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (demande == r) demande = null; }
     });
-    vue.loadUrl("https://" + HOTE + "/index.html");
+    try {
+      String t = "" + getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+      maj = new MiseAJour("jpotron/zibo", new java.io.File(getNoBackupFilesDir(), "maj"), t, getAssets().open("empreintes.txt"), c -> getAssets().open("jeu/" + c));
+    } catch (Exception e) { maj = null; }   // la copie contenue dans l'application suffit
+    demarrer();
   }
+
+  /** Au plus 3 s d'attente (8 s si une nouvelle version arrive), puis la page s'ouvre ; une mise à jour plus longue servira à la prochaine ouverture. */
+  void demarrer() {
+    horloge.postDelayed(() -> { if (maj == null || !maj.nouveau) lancer(false); }, 3000); horloge.postDelayed(() -> lancer(false), 8000);
+    new Thread(() -> { boolean n = maj != null && maj.verifier(plafond()); runOnUiThread(() -> lancer(n)); }).start();
+  }
+  void lancer(boolean maJour) { if (lance || isDestroyed()) return; lance = true; if (maJour) maj.activer(); vue.loadUrl("https://" + HOTE + "/index.html"); }
+  long plafond() { try { return getSystemService(android.net.ConnectivityManager.class).isActiveNetworkMetered() ? 20000000L : Long.MAX_VALUE; } catch (Exception e) { return 20000000L; } }
 
   static void accorder(PermissionRequest r) { r.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE }); }
 
@@ -58,7 +71,8 @@ public class Jeu extends Activity {
     try {
       if (!HOTE.equals(r.getUrl().getHost())) throw new java.io.FileNotFoundException();
       String c = r.getUrl().getPath().substring(1); if (c.isEmpty()) c = "index.html";
-      InputStream i = getAssets().open("jeu/" + c);
+      InputStream i = maj == null || c.equals("android.js") ? getAssets().open("jeu/" + c) : maj.ouvrir(c);
+      if (c.equals("index.html")) i = new ByteArrayInputStream(MiseAJour.texte(i).replaceFirst("<script", "<script src=\"android.js\"></script>\n<script").getBytes("UTF-8"));
       String t = TYPES.get(c.substring(c.lastIndexOf('.') + 1));
       return new WebResourceResponse(t == null ? "application/octet-stream" : t, t != null && t.startsWith("text/") ? "utf-8" : null, 200, "OK", h, i);
     } catch (Exception e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Absent", h, new ByteArrayInputStream(new byte[0])); }
@@ -75,7 +89,10 @@ public class Jeu extends Activity {
   }
 
   @Override public void onBackPressed() { moveTaskToBack(true); }
-  @Override protected void onPause() { super.onPause(); if (voixPrete) voix.stop(); vue.onPause(); }
-  @Override protected void onResume() { super.onResume(); vue.onResume(); }
-  @Override protected void onDestroy() { voix.shutdown(); vue.destroy(); super.onDestroy(); }
+  @Override protected void onPause() { super.onPause(); if (voixPrete) voix.stop(); vue.onPause(); quitte = SystemClock.elapsedRealtime(); }
+  @Override protected void onResume() { super.onResume(); vue.onResume();
+    // Revenu après plus de 10 minutes : on regarde s'il y a du nouveau.
+    if (lance && maj != null && quitte > 0 && SystemClock.elapsedRealtime() - quitte > 600000) { quitte = 0; new Thread(() -> { if (maj.verifier(plafond())) runOnUiThread(() -> { if (isDestroyed()) return; maj.activer(); vue.reload(); }); }).start(); }
+  }
+  @Override protected void onDestroy() { horloge.removeCallbacksAndMessages(null); voix.shutdown(); vue.destroy(); super.onDestroy(); }
 }

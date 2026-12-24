@@ -2,12 +2,13 @@
 # Fabrique Zibo.apk (Git Bash). Outils : E:\JM\Outils\Android ; clé de signature : E:\JM\Outils\Android\cle (à sauvegarder, jamais dans le dépôt).
 # Avant une nouvelle version : augmenter V (nombre entier).
 set -e
-V=1; O=/e/JM/Outils/Android; cd "$(dirname "$0")"; Z=$(cd .. && pwd); T=construction
+V=2; O=/e/JM/Outils/Android; cd "$(dirname "$0")"; Z=$(cd .. && pwd); T=construction
 JH=$(echo $O/jdk/*/); export JAVA_HOME=$(cygpath -m "$JH"); export PATH="${JH}bin:$PATH"
 BT=$(echo $O/build-tools/*/); AJ=$(cygpath -m "$(echo $O/platform/*/android.jar)")
 rm -rf $T; mkdir -p $T/assets/jeu $T/classes $T/dex $T/gen
 (cd "$Z" && cp -r index.html style.css manifest.webmanifest js lib modele voix icones "$Z/android/$T/assets/jeu/"); cp android.js $T/assets/jeu/
-sed -i 's#<script type="module"#<script src="android.js"></script>\n<script type="module"#' $T/assets/jeu/index.html; grep -q android.js $T/assets/jeu/index.html
+# Empreintes des fichiers contenus dans l'APK : elles évitent de retélécharger ce qui n'a pas changé.
+(cd "$Z" && for f in $(find index.html style.css manifest.webmanifest js lib modele voix icones -type f); do echo "$(git hash-object "$f") $f"; done) > $T/assets/empreintes.txt; grep -q ' index.html$' $T/assets/empreintes.txt
 "${BT}aapt2" compile --dir res -o $T/res.zip
 "${BT}aapt2" link -o $T/base.apk -I "$AJ" --manifest AndroidManifest.xml --java $T/gen --min-sdk-version 26 --target-sdk-version 34 --version-code $V --version-name 1.$V $T/res.zip
 javac -encoding UTF-8 -Xlint:-options -source 8 -target 8 -classpath "$AJ" -d $T/classes $(find src $T/gen -name '*.java')
